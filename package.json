@@ -1,18 +1,34 @@
 {
-  "name": "rimglow",
-  "version": "1.0.0",
+  "name": "nightrim",
+  "version": "1.1.0",
   "description": "Free music-reactive screen edge light",
-  "author": "Rimglow",
+  "author": "Nightrim",
   "main": "main.js",
-  "scripts": { "start": "electron .", "dist": "electron-builder" },
-  "devDependencies": { "electron": "^39.0.0", "electron-builder": "^26.0.0" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^32.3.3",
+    "electron-builder": "^26.0.0"
+  },
   "build": {
-    "appId": "app.rimglow",
-    "files": ["main.js", "*.html"],
-    "win": { "target": "nsis" },
+    "appId": "app.nightrim",
+    "files": [
+      "main.js",
+      "*.html",
+      "icon.png"
+    ],
+    "win": {
+      "target": "nsis"
+    },
     "mac": {
       "target": "dmg",
-      "extendInfo": { "NSAudioCaptureUsageDescription": "Rimglow reads system audio to move the light to the beat." }
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "Nightrim moves the light to your music.",
+        "NSAppleEventsUsageDescription": "Nightrim reads the current song and controls playback."
+      }
     }
-  }
+  },
+  "productName": "Nightrim"
 }

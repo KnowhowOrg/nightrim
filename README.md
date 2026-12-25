@@ -1,4 +1,4 @@
-# Rimglow
+# Nightrim
 A free light around your screen edges that reacts to your computer's sound.
 
 Download the latest version from the Releases page of this repository.

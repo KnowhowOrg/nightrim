@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><title>Nightrim</title>
+<style>
+body{margin:0;height:100vh;background:#000;color:#fff;font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden}
+canvas{width:min(70vh,80vw);height:min(70vh,80vw);cursor:pointer}
+button{background:#ffffff18;color:#fff;border:0;border-radius:99px;padding:10px 20px;margin:0 4px;font-size:16px;cursor:pointer}
+#info{text-align:center;min-height:40px;color:#ccc}
+</style>
+<canvas id="c" width="720" height="720"></canvas>
+<div id="info">Play a song in Spotify, or drop an image here.</div>
+<div><button data-c="previous track">⏮</button><button data-c="playpause">⏯</button><button data-c="next track">⏭</button></div>
+<script>
+const { ipcRenderer } = require('electron');
+const c = document.getElementById('c'), x = c.getContext('2d'), info = document.getElementById('info');
+const art = new Image(), tint = [document.createElement('canvas'), document.createElement('canvas')];
+tint.forEach(t => t.width = t.height = 720);
+let level = 0, mid = 0, high = 0, L = 0, M = 0, H = 0, lastUrl = '', style = 0; // 0 glitch, 1 dots, 2 original
+
+ipcRenderer.on('levels', (e, a, b, d) => { level = a; mid = b; high = d; });
+ipcRenderer.on('track', async (e, t) => {
+  if (!t.title) return;
+  info.textContent = `${t.title} · ${t.artist}`;
+  if (t.url && t.url !== lastUrl) { lastUrl = t.url; const data = await ipcRenderer.invoke('art', t.url); if (data) art.src = data; }
+});
+art.onload = () => { // pre-tint two copies for the color split
+  ['#ff2d95', '#22e0ff'].forEach((color, i) => {
+    const g = tint[i].getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.drawImage(art, 0, 0, 720, 720);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, 720, 720);
+  });
+};
+function frame(t) {
+  // heavy smoothing keeps the pulses gentle instead of flashing
+  L += (level - L) * .12; M += (mid - M) * .12; H += (high - H) * .12;
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, 720, 720);
+  if (art.width) {
+    const z = 640 * (1 + L * .06), o = (720 - z) / 2;
+    x.drawImage(art, o, o, z, z);
+    if (style === 0) {
+      x.globalCompositeOperation = 'screen'; x.globalAlpha = .45;
+      x.drawImage(tint[0], o - L * 30, o, z, z); x.drawImage(tint[1], o + L * 30, o, z, z);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      for (let i = 0; i < 6; i++) { // sliding slices
+        const y = (i * 131 + Math.floor(t / 140) * 47) % 690;
+        x.drawImage(c, 0, y, 720, 14, Math.sin(t / 90 + i * 2) * M * 40, y, 720, 14);
+      }
+    }
+    if (style < 2) { // halftone dot screen
+      x.fillStyle = '#000'; const gap = 12, r = style ? 4 - H * 3 : 1.6;
+      x.beginPath();
+      for (let y = 0; y < 720; y += gap) for (let px = 0; px < 720; px += gap) { x.moveTo(px + r, y); x.arc(px, y, Math.max(.5, r), 0, 7); }
+      x.fill();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+c.onclick = () => style = (style + 1) % 3;
+document.querySelectorAll('button').forEach(b => b.onclick = () => ipcRenderer.send('control', b.dataset.c));
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) art.src = URL.createObjectURL(f); });
+</script>
