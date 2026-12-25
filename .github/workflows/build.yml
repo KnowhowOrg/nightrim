@@ -10,7 +10,7 @@ jobs:
           - os: windows-latest
             args: --win nsis
           - os: macos-latest
-            args: --mac dmg -c.mac.identity=- -c.mac.hardenedRuntime=false
+            args: --mac dmg --x64 --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
