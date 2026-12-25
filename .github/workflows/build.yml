@@ -1,0 +1,38 @@
+name: Release app
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis
+          - os: macos-latest
+            args: --mac dmg -c.mac.identity=- -c.mac.hardenedRuntime=false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create v1.0.${{ github.run_number }} files/* --repo ${{ github.repository }} --title "Rimglow 1.0.${{ github.run_number }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

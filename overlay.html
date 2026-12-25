@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8">
+<style>html,body{margin:0;overflow:hidden;background:transparent}canvas{width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script>
+const { ipcRenderer } = require('electron');
+const c = document.getElementById('c'), x = c.getContext('2d');
+let s = { a: '#ff5fa2', b: '#48d9ff', thick: 7, glow: 35, sense: 1, ripples: true, comets: true };
+let an, data, level = 0, avg = 0, spin = 0, last = 0, waves = [];
+ipcRenderer.on('settings', (e, v) => s = v);
+
+async function listen() {
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { frameRate: 1 } });
+    const ac = new AudioContext(); await ac.resume();
+    an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .7;
+    data = new Uint8Array(an.frequencyBinCount);
+    ac.createMediaStreamSource(stream).connect(an); // not connected to speakers: no echo
+  } catch (err) { console.error('Audio capture failed', err); }
+}
+
+// a point at fraction f of the way around the screen edge
+function edge(f, W, H) {
+  let d = (f % 1) * 2 * (W + H);
+  if (d < W) return [d, 0];
+  if ((d -= W) < H) return [W, d];
+  if ((d -= H) < W) return [W - d, H];
+  return [0, H - (d - W)];
+}
+
+function frame(t) {
+  const W = innerWidth, H = innerHeight, p = devicePixelRatio;
+  if (c.width !== Math.round(W * p) || c.height !== Math.round(H * p)) { c.width = Math.round(W * p); c.height = Math.round(H * p); }
+  x.setTransform(p, 0, 0, p, 0, 0); x.clearRect(0, 0, W, H);
+  let bass = 0;
+  if (an) { an.getByteFrequencyData(data); for (let i = 1; i < 12; i++) bass += data[i] / 2805; }
+  bass = Math.min(1, bass * s.sense);
+  level += (bass - level) * .3; avg += (bass - avg) * .04;
+  spin += .002 + level * .006;
+  if (bass > avg * 1.25 && bass > .3 && t - last > 220) { waves.push(0); last = t; }
+  const g = x.createConicGradient(spin * 3, W / 2, H / 2);
+  g.addColorStop(0, s.a); g.addColorStop(.5, s.b); g.addColorStop(1, s.a);
+  x.strokeStyle = g; x.shadowColor = level > .5 ? s.b : s.a;
+  x.shadowBlur = s.glow * (1 + level * 1.5); x.lineWidth = s.thick * (1 + level * 1.8);
+  x.beginPath(); x.roundRect(0, 0, W, H, 18); x.stroke(); x.stroke();
+  waves = waves.map(w => w + .03).filter(w => w < 1);
+  if (s.ripples) for (const w of waves) {
+    const i = w * 60; x.globalAlpha = (1 - w) * .6; x.lineWidth = 3;
+    x.beginPath(); x.roundRect(i, i, W - 2 * i, H - 2 * i, 26); x.stroke();
+  }
+  if (s.comets && level > .03) for (let n = 0; n < 2; n++) for (let k = 0; k < 24; k++) {
+    const [px, py] = edge(spin + n / 2 - k * .004 + 1, W, H);
+    x.globalAlpha = 1 - k / 24; x.fillStyle = '#fff';
+    x.beginPath(); x.arc(px, py, (s.thick * .8 + level * 8) * (1 - k / 30), 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

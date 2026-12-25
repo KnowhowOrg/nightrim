@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Rimglow</title>
+<style>
+body{margin:0;padding:24px;background:#100c24;color:#f4f1ff;font:15px system-ui,sans-serif;color-scheme:dark}
+h1{margin:0 0 18px;font-size:34px}
+label{display:flex;justify-content:space-between;align-items:center;margin:16px 0}
+input[type=range]{width:170px}
+p{color:#b7afd6;line-height:1.5}
+</style>
+<h1>Rimglow</h1>
+<label>First color <input type="color" id="a" value="#ff5fa2"></label>
+<label>Second color <input type="color" id="b" value="#48d9ff"></label>
+<label>Thickness <input type="range" id="thick" min="2" max="20" value="7"></label>
+<label>Glow <input type="range" id="glow" min="5" max="80" value="35"></label>
+<label>Beat sensitivity <input type="range" id="sense" min="0.5" max="2.5" step="0.1" value="1"></label>
+<label>Beat ripples <input type="checkbox" id="ripples" checked></label>
+<label>Comets <input type="checkbox" id="comets" checked></label>
+<p>Play music in any app. Press Ctrl+Alt+L (Cmd+Option+L on Mac) to hide or show the light. Closing this window quits.</p>
+<script>
+const { ipcRenderer } = require('electron');
+const inputs = [...document.querySelectorAll('input')];
+let saved = {};
+try { saved = JSON.parse(localStorage.rimglow || '{}'); } catch {}
+inputs.forEach(i => { if (i.id in saved) i[i.type === 'checkbox' ? 'checked' : 'value'] = saved[i.id]; });
+function send() {
+  const s = {};
+  inputs.forEach(i => s[i.id] = i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value);
+  localStorage.rimglow = JSON.stringify(s);
+  ipcRenderer.send('settings', s);
+}
+inputs.forEach(i => i.oninput = send);
+send();
+</script>

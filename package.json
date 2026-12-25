@@ -1,0 +1,18 @@
+{
+  "name": "rimglow",
+  "version": "1.0.0",
+  "description": "Free music-reactive screen edge light",
+  "author": "Rimglow",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "^39.0.0", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "app.rimglow",
+    "files": ["main.js", "*.html"],
+    "win": { "target": "nsis" },
+    "mac": {
+      "target": "dmg",
+      "extendInfo": { "NSAudioCaptureUsageDescription": "Rimglow reads system audio to move the light to the beat." }
+    }
+  }
+}
