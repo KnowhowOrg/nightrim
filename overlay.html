@@ -18,20 +18,26 @@ let grad, colA, colB, colMid, key = '';
 
 ipcRenderer.on('settings', (e, v) => { Object.assign(s, v); key = ''; });
 
+let stream, ac, art = null, on = true, raf = 0;
+ipcRenderer.on('art-colors', (e, v) => { art = v; key = ''; });
+ipcRenderer.on('active', (e, v) => { on = v; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(frame); });
+
 async function listen() {
   try {
+    stream?.getTracks().forEach(t => t.stop()); await ac?.close(); an = null;
     // macOS older than 13 can't capture system sound directly, so use the BlackHole virtual device if present
     const devices = await navigator.mediaDevices.enumerateDevices();
     const hole = devices.find(d => d.kind === 'audioinput' && d.label.includes('BlackHole'));
-    const stream = hole
+    stream = hole
       ? await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: hole.deviceId },
           echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
       : await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { frameRate: 1 } });
-    const ac = new AudioContext(); await ac.resume();
+    ac = new AudioContext(); await ac.resume();
     an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .7;
     data = new Uint8Array(an.frequencyBinCount);
     ac.createMediaStreamSource(stream).connect(an); // not connected to speakers: no echo
-  } catch (err) { console.error('Audio capture failed', err); }
+    ipcRenderer.send('audio', true);
+  } catch (err) { console.error('Audio capture failed', err); ipcRenderer.send('audio', false); }
 }
 
 // --- colors (rebuilt only when settings or the hue step change) ---
@@ -43,14 +49,15 @@ function hsl(hex) {
 }
 const css = ([h, sat, l], shift) => `hsl(${(h + shift) % 360} ${sat}% ${l}%)`;
 function colors(t) {
-  const shift = s.hue ? Math.floor(t * s.hue / 3000) * 3 % 360 : 0;
+  const shift = s.hue ? Math.floor(t * (s.calm ? Math.min(s.hue, 6) : s.hue) / 3000) * 3 % 360 : 0;
   if (key === String(shift)) return;
   key = String(shift);
-  const a = s.rainbow ? [0, 100, 65] : hsl(s.a), b = s.rainbow ? [180, 100, 65] : hsl(s.b);
+  const rain = s.rainbow && !art;
+  const a = rain ? [0, 100, 65] : hsl(art ? art[0] : s.a), b = rain ? [180, 100, 65] : hsl(art ? art[1] : s.b);
   colA = css(a, shift); colB = css(b, shift);
   colMid = css([(a[0] + (((b[0] - a[0] + 540) % 360) - 180) / 2 + 360) % 360, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], shift);
   grad = x.createConicGradient(0, 0, 0);
-  if (s.rainbow) for (let i = 0; i <= 6; i++) grad.addColorStop(i / 6, css([i * 60, 100, 62], shift));
+  if (rain) for (let i = 0; i <= 6; i++) grad.addColorStop(i / 6, css([i * 60, 100, 62], shift));
   else { grad.addColorStop(0, colA); grad.addColorStop(.5, colB); grad.addColorStop(1, colA); }
   const f = flare.getContext('2d'), r = f.createRadialGradient(128, 128, 0, 128, 128, 128);
   r.addColorStop(0, colA); r.addColorStop(1, 'transparent');
@@ -81,13 +88,14 @@ function analyse(t) {
     bass = band(1, 12); m = band(12, 86); h = band(86, 256);
     if (bass + m + h > .03) heard = t;
   }
-  level += (bass - level) * .3; mid += (m - mid) * .3; high += (h - high) * .3; avg += (bass - avg) * .04;
+  level += (bass - level) * (s.calm ? .06 : .3); mid += (m - mid) * .3; high += (h - high) * .3; avg += (bass - avg) * .04;
   return bass > avg * 1.25 && bass > .3 && t - last > 220;
 }
 
 // --- effects ---
 function onBeat(t) {
   last = t;
+  if (s.calm) return;
   if (s.ripples) { waves[wave] = 0; wave = (wave + 1) % waves.length; }
   if (s.flares && level > .4) flash = 1;
   if (s.particles) spawn(Math.round(10 * s.density));
@@ -111,7 +119,15 @@ function drawParticles(dt) {
     x.fillRect(P[o] - 2, P[o + 1] - 2, 4, 4);
   }
 }
-function borderPath(inset, r) { x.beginPath(); x.roundRect(inset, inset, W - 2 * inset, H - 2 * inset, r); }
+function borderPath(i, r) {
+  x.beginPath();
+  if (!s.notch) return x.roundRect(i, i, W - 2 * i, H - 2 * i, r);
+  const nw = s.notchW || 200, l = (W - nw) / 2 - i, rt = (W + nw) / 2 + i, b = 34 + i;
+  x.moveTo(i + r, i); x.lineTo(l - 8, i);
+  x.arcTo(l, i, l, b, 6); x.arcTo(l, b, rt, b, 10); x.arcTo(rt, b, rt, i, 10); x.arcTo(rt, i, W - i, i, 6);
+  x.arcTo(W - i, i, W - i, H - i, r); x.arcTo(W - i, H - i, i, H - i, r);
+  x.arcTo(i, H - i, i, i, r); x.arcTo(i, i, l, i, r); x.closePath();
+}
 // The path is built first, then the context is rotated, so one cached gradient can spin
 function strokeSpinning() {
   x.save(); x.translate(W / 2, H / 2); x.rotate(spin * 3); x.strokeStyle = grad; x.stroke(); x.restore();
@@ -179,16 +195,24 @@ function frame(t) {
   spin = (spin + (.002 + level * .006) * dt) % 1000;
   idle += ((s.breathe && t - heard > 3000 ? 1 : 0) - idle) * .03;
   const bright = 1 - idle * (.45 - .3 * Math.sin(t / 900));
-  drawBorder(bright, level);
+  x.save(); x.beginPath(); // only draw on the chosen edges
+  const d = 90;
+  if (s.top !== false) x.rect(0, 0, W, d);
+  if (s.bottom !== false) x.rect(0, H - d, W, d);
+  if (s.left !== false) x.rect(0, 0, d, H);
+  if (s.right !== false) x.rect(W - d, 0, d, H);
+  x.clip();
+  drawBorder(bright, s.calm ? level * .4 : level);
   if (s.bands) drawBands();
   if (s.spectrum !== 'off') drawSpectrum();
   if (s.ripples) drawRipples(dt);
-  if (s.comets && level > .03) drawComets();
-  if (s.particles) drawParticles(dt);
-  if (s.flares) drawFlares(dt);
+  if (!s.calm && s.comets && level > .03) drawComets();
+  if (s.particles && !s.calm) drawParticles(dt);
+  if (s.flares && !s.calm) drawFlares(dt);
+  x.restore();
   x.globalAlpha = 1;
   if ((tick ^= 1) && an) ipcRenderer.send('levels', level, mid, high);
-  requestAnimationFrame(frame);
+  if (on) raf = requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+raf = requestAnimationFrame(frame);
 </script>

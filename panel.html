@@ -1,37 +1,25 @@
 <!doctype html><meta charset="utf-8"><title>Nightrim</title>
 <style>
-body{margin:0;padding:20px 24px;background:#100c24;color:#f4f1ff;font:14px system-ui,sans-serif;color-scheme:dark}
-h1{margin:0 0 10px;font-size:30px}
-label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
-input[type=range]{width:170px}
-p{color:#b7afd6;line-height:1.5}
+:root{--a:#ff5fa2;--b:#48d9ff;--level:0}
+body{margin:0;padding:22px 26px;background:#0d0a1f;color:#f4f1ff;font:14px system-ui,sans-serif;color-scheme:dark;accent-color:var(--a)}
+#rim{position:fixed;inset:0;pointer-events:none;border:3px solid;border-image:linear-gradient(135deg,var(--a),var(--b)) 1;opacity:calc(.6 + var(--level))}
+h1{margin:0;font-size:34px;letter-spacing:-.02em}h2{font-size:16px;margin:22px 0 6px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0}
+input[type=range]{width:180px}button,select,input:not([type]){font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #4a4375;background:#1b1638;color:inherit}
+button{cursor:pointer}meter{width:100%}p{color:#b7afd6;line-height:1.5}
 </style>
-<h1>Nightrim</h1>
-<button id="open">Open cover view (Cmd+Option+C)</button>
-<label>Preset <select id="preset"></select></label>
-<label><input id="name" placeholder="Preset name"><button id="save">Save current as…</button></label>
-<label>First color <input data-s type="color" id="a" value="#ff5fa2"></label>
-<label>Second color <input data-s type="color" id="b" value="#48d9ff"></label>
-<label>Rainbow <input data-s type="checkbox" id="rainbow"></label>
-<label>Color cycle speed <input data-s type="range" id="hue" min="0" max="60" value="0"></label>
-<label>Color by frequency <input data-s type="checkbox" id="bands"></label>
-<label>Thickness <input data-s type="range" id="thick" min="2" max="20" value="7"></label>
-<label>Glow <input data-s type="range" id="glow" min="0" max="80" value="35"></label>
-<label>Beat sensitivity <input data-s type="range" id="sense" min="0.5" max="2.5" step="0.1" value="1"></label>
-<label>Spectrum <select data-s id="spectrum"><option value="off">Off</option><option value="bars">Bars</option><option value="wave">Wave</option></select></label>
-<label>Beat ripples <input data-s type="checkbox" id="ripples" checked></label>
-<label>Comets <input data-s type="checkbox" id="comets" checked></label>
-<label>Sparks <input data-s type="checkbox" id="particles" checked></label>
-<label>Spark density <input data-s type="range" id="density" min="0.2" max="3" step="0.1" value="1"></label>
-<label>Breathe when quiet <input data-s type="checkbox" id="breathe" checked></label>
-<label>Corner flares (flashes) <input data-s type="checkbox" id="flares"></label>
-<p>Ctrl+Alt+L (Cmd+Option+L on Mac) hides or shows the light. Closing this window quits.</p>
+<div id="rim"></div><h1>Nightrim</h1>
+<p id="status" role="status">Connecting to audio…</p><meter id="meter" max="1" value="0"></meter>
+<button id="retry">Retry audio</button> <button id="open">Open cover view</button>
+<section><h2>Presets</h2><label>Preset<select id="preset"></select></label><label><input id="name" placeholder="Preset name"><button id="save">Save preset</button></label><button id="rename">Rename preset</button> <button id="del">Delete preset</button> <button id="export">Copy presets</button> <button id="import">Paste presets</button><p id="note" role="status"></p></section><section><h2>Color</h2><label>First color<input data-s type="color" id="a" value="#ff5fa2"></label><label>Second color<input data-s type="color" id="b" value="#48d9ff"></label><label>Rainbow<input data-s type="checkbox" id="rainbow" ></label><label>Color cycle speed<input data-s type="range" id="hue" min="0" max="60" value="0"></label><label>Match album art (Mac)<input data-o type="checkbox" id="artColors" ></label><label>Color by frequency<input data-s type="checkbox" id="bands" ></label></section><section><h2>Light</h2><label>Thickness<input data-s type="range" id="thick" min="2" max="20" value="7"></label><label>Glow<input data-s type="range" id="glow" min="0" max="80" value="35"></label><label>Beat sensitivity<input data-s type="range" id="sense" min="0.5" max="2.5" step="0.1" value="1"></label><label>Spectrum<select data-s id="spectrum"><option value="off">Off</option><option value="bars">Bars</option><option value="wave">Wave</option></select></label><label>Beat ripples<input data-s type="checkbox" id="ripples" checked></label><label>Comets<input data-s type="checkbox" id="comets" checked></label><label>Sparks<input data-s type="checkbox" id="particles" checked></label><label>Spark density<input data-s type="range" id="density" min="0.2" max="3" step="0.1" value="1"></label><label>Breathe when quiet<input data-s type="checkbox" id="breathe" checked></label><label>Corner flashes<input data-s type="checkbox" id="flares" ></label></section><section><h2>Screen</h2><label>Wrap around MacBook notch<input data-o type="checkbox" id="notch"></label><label>Notch width<input data-o type="range" id="notchW" min="120" max="280" value="200"></label><label>Show on<select data-o id="display"><option value="all">All screens</option></select></label><label>Top edge<input data-o type="checkbox" id="top" checked></label><label>Right edge<input data-o type="checkbox" id="right" checked></label><label>Bottom edge<input data-o type="checkbox" id="bottom" checked></label><label>Left edge<input data-o type="checkbox" id="left" checked></label><label>Calm mode (less motion, no flashes)<input data-o type="checkbox" id="calm" ></label><label>Open at login<input type="checkbox" id="login"></label></section><p>Ctrl+Alt+L (Cmd+Option+L on Mac) hides or shows the light. Ctrl+Alt+C opens cover view. Closing this window keeps Nightrim running in the tray or menu bar.</p>
 <script>
 const { ipcRenderer } = require('electron');
-const $ = id => document.getElementById(id), inputs = [...document.querySelectorAll('[data-s]')];
+const $ = id => document.getElementById(id), inputs = [...document.querySelectorAll('[data-s]')], options = [...document.querySelectorAll('[data-o]')];
 const prop = i => i.type === 'checkbox' ? 'checked' : 'value';
-const read = () => Object.fromEntries(inputs.map(i => [i.id, i.type === 'range' ? +i[prop(i)] : i[prop(i)]]));
+const read = (list = inputs) => Object.fromEntries(list.map(i => [i.id, i.type === 'range' ? +i[prop(i)] : i[prop(i)]]));
 const defaults = read();
+// keep presets saved under the old name
+for (const [from, to] of [['rimglow', 'nightrim'], ['rimglowPresets', 'nightrimPresets']]) if (localStorage[from] && !localStorage[to]) localStorage[to] = localStorage[from];
 function load(key) { try { return JSON.parse(localStorage[key] || '{}'); } catch { return {}; } }
 const builtin = {
   Club:    { a:'#ff007a', b:'#7a00ff', thick:10, glow:50, sense:1.4, bands:true, spectrum:'bars', density:2 },
@@ -40,13 +28,18 @@ const builtin = {
   Neon:    { rainbow:true, hue:25, glow:60, spectrum:'wave' },
   Minimal: { a:'#ffffff', b:'#9aa4ff', thick:3, glow:10, ripples:false, comets:false, particles:false }
 };
-let custom = load('rimglowPresets');
+let custom = load('nightrimPresets');
 function list(selected = '') {
   $('preset').replaceChildren(new Option('Choose…', ''), ...Object.keys({ ...builtin, ...custom }).map(n => new Option(n)));
   $('preset').value = selected;
 }
-function apply(v) { inputs.forEach(i => { if (i.id in v) i[prop(i)] = v[i.id]; }); }
-function send() { const v = read(); localStorage.rimglow = JSON.stringify(v); ipcRenderer.send('settings', v); }
+function apply(v, list = inputs) { list.forEach(i => { if (i.id in v) i[prop(i)] = v[i.id]; }); }
+function send() {
+  const v = read(), o = read(options);
+  localStorage.nightrim = JSON.stringify(v); localStorage.nightrimOptions = JSON.stringify(o);
+  document.body.style.setProperty('--a', v.a); document.body.style.setProperty('--b', v.b);
+  ipcRenderer.send('settings', { ...v, ...o });
+}
 $('preset').onchange = () => {
   const p = custom[$('preset').value] || builtin[$('preset').value];
   if (p) { apply({ ...defaults, ...p }); send(); }
@@ -54,10 +47,42 @@ $('preset').onchange = () => {
 $('save').onclick = () => { // Electron has no prompt(), hence the name box
   const n = $('name').value.trim();
   if (!n || n in builtin) { $('name').value = ''; $('name').placeholder = 'Type a new name'; return; }
-  custom[n] = read(); localStorage.rimglowPresets = JSON.stringify(custom); list(n);
+  custom[n] = read(); localStorage.nightrimPresets = JSON.stringify(custom); list(n);
 };
+options.forEach(i => i.oninput = send);
 inputs.forEach(i => i.oninput = () => { $('preset').value = ''; send(); });
 $('open').onclick = () => ipcRenderer.send('cover');
-list(); apply(load('rimglow')); send();
-window.resizeTo(400, Math.min(820, screen.availHeight));
+const store = () => localStorage.nightrimPresets = JSON.stringify(custom);
+const note = t => $('note').textContent = t;
+$('rename').onclick = () => {
+  const from = $('preset').value, to = $('name').value.trim();
+  if (!(from in custom) || !to || to in builtin || to in custom) return note('Choose your own preset and type an unused name.');
+  custom[to] = custom[from]; delete custom[from]; store(); list(to); note(`Renamed to ${to}.`);
+};
+$('del').onclick = () => {
+  const n = $('preset').value;
+  if (!(n in custom)) return note('Choose one of your own presets to delete.');
+  delete custom[n]; store(); list(); note(`Deleted ${n}.`);
+};
+$('export').onclick = () => navigator.clipboard.writeText(JSON.stringify(custom))
+  .then(() => note('Presets copied.'), () => note('Could not copy. Try again.'));
+$('import').onclick = async () => {
+  try {
+    const v = JSON.parse(await navigator.clipboard.readText());
+    if (!v || Array.isArray(v) || !Object.values(v).every(p => p && typeof p === 'object')) throw 0;
+    Object.assign(custom, v); store(); list(); note('Presets added.');
+  } catch { note('Copy a Nightrim preset export first, then try again.'); }
+};
+$('retry').onclick = () => ipcRenderer.send('retry');
+ipcRenderer.on('audio', (e, ok) => $('status').textContent = ok ? 'Audio connected. Play something to see the meter move.' : 'No audio access. Allow audio recording for Nightrim, then retry.');
+ipcRenderer.on('levels', (e, v) => { $('meter').value = v; document.body.style.setProperty('--level', v); });
+$('login').onchange = async () => $('login').checked = await ipcRenderer.invoke('login', $('login').checked);
+ipcRenderer.invoke('login').then(v => $('login').checked = v);
+list(); apply(load('nightrim'));
+ipcRenderer.invoke('displays').then(names => {
+  names.forEach((n, i) => $('display').add(new Option(n, i)));
+  apply(load('nightrimOptions'), options);
+  if (!$('display').value) $('display').value = 'all';
+  send(); ipcRenderer.send('retry');
+});
 </script>

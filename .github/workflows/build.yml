@@ -34,6 +34,6 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - run: gh release create v1.1.${{ github.run_number }} files/* --repo ${{ github.repository }} --title "Nightrim 1.1.${{ github.run_number }}" --generate-notes
+      - run: gh release create v1.3.${{ github.run_number }} files/* --repo ${{ github.repository }} --title "Nightrim 1.3.${{ github.run_number }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
