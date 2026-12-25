@@ -9,7 +9,7 @@ jobs:
         include:
           - os: windows-latest
             args: --win nsis
-          - os: macos-latest
+          - os: macos-15-intel
             args: --mac dmg --x64 --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false
     runs-on: ${{ matrix.os }}
     steps:
