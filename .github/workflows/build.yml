@@ -5,12 +5,12 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            args: --win nsis
-          - os: macos-15-intel
-            args: --mac dmg --x64 --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false
+          - { name: windows, os: windows-latest, electron: 39, args: "--win nsis" }
+          - { name: mac-new, os: macos-15-intel, electron: 39, args: "--mac dmg --x64 --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false '-c.artifactName=Nightrim-new-mac-${arch}.${ext}'" }
+          - { name: mac-old, os: macos-15-intel, electron: 32, args: "--mac dmg --x64 -c.mac.identity=- -c.mac.hardenedRuntime=false '-c.artifactName=Nightrim-old-mac-intel.${ext}'" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -18,10 +18,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm install --save-dev electron@${{ matrix.electron }}
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: app-${{ matrix.os }}
+          name: app-${{ matrix.name }}
           path: |
             dist/*.exe
             dist/*.dmg
@@ -33,6 +34,6 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - run: gh release create v1.0.${{ github.run_number }} files/* --repo ${{ github.repository }} --title "Nightrim 1.0.${{ github.run_number }}" --generate-notes
+      - run: gh release create v1.1.${{ github.run_number }} files/* --repo ${{ github.repository }} --title "Nightrim 1.1.${{ github.run_number }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
