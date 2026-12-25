@@ -179,3 +179,25 @@ ipcMain.on('settings', (e, s) => {
   settings = s;
   if (moved) makeOverlays(); else { all('settings', s); all('art-colors', artColors()); }
 });
+
+// --- update popup ---
+let askedVersion;
+async function checkUpdate() {
+  if (!app.isPackaged) return; // skip during npm start
+  try {
+    const r = await net.fetch('https://api.github.com/repos/KnowhowOrg/nightrim/releases/latest');
+    if (!r.ok) return;
+    const release = await r.json();
+    const latest = release.tag_name.replace(/^v/, '');
+    if (latest === askedVersion || latest.localeCompare(app.getVersion(), undefined, { numeric: true }) <= 0) return;
+    askedVersion = latest;
+    const { dialog, shell } = require('electron');
+    const { response } = await dialog.showMessageBox({
+      message: 'An update is here. Please update your app.',
+      detail: `Nightrim ${latest} is available. You have ${app.getVersion()}.`,
+      buttons: ['Download update', 'Later'], defaultId: 0, cancelId: 1
+    });
+    if (response === 0) shell.openExternal(release.html_url);
+  } catch {} // offline: try again later
+}
+app.whenReady().then(() => { checkUpdate(); setInterval(checkUpdate, 6 * 60 * 60 * 1000); });
